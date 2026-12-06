@@ -18,13 +18,27 @@ class TestDockSelection:
     def test_confirm_stops_after_repeated_clicks_without_page_transition(self):
         main = object.__new__(IslandDock)
         main._dock_boundary_page = object()
-        main.loop = lambda **kwargs: iter(range(4))
+        loop_kwargs = []
+        main.loop = lambda **kwargs: loop_kwargs.append(kwargs) or iter(range(4))
         main.ui_process_check_button = lambda check_button: False
         main.appear_then_click = lambda *args, **kwargs: True
         main.device = SimpleNamespace(sleep=lambda *args: None)
 
         assert main.island_dock_select_confirm(lambda: False) is False
         assert main._dock_boundary_page is not None
+        assert loop_kwargs == [{'skip_first': True, 'timeout': 15}]
+
+    def test_confirm_waits_for_page_transition_after_third_click(self):
+        main = object.__new__(IslandDock)
+        main._dock_boundary_page = object()
+        main.loop = lambda **kwargs: iter(range(4))
+        main.frame_index = 0
+        main.ui_process_check_button = lambda check_button: main.frame_index == 3
+        main.appear_then_click = lambda *args, **kwargs: setattr(main, 'frame_index', main.frame_index + 1) or True
+        main.device = SimpleNamespace(sleep=lambda *args: None)
+
+        assert main.island_dock_select_confirm(lambda: False) is True
+        assert main.frame_index == 3
 
     @staticmethod
     def frame(top, selected=False, seed=1):
@@ -81,6 +95,16 @@ class TestDockSelection:
         assert 196 < left < right < 320
         assert 268 < top < bottom < 432
         assert checks[-1] == (2, (196, 256, 320, 420))
+
+    def test_waits_for_delayed_selection_without_toggling_card_twice(self):
+        main, clicks, _ = self.main([
+            self.frame(280), self.frame(280), self.frame(280, selected=True),
+        ])
+        button = Button(area=(196, 280, 320, 444), color=(),
+                        button=(196, 280, 320, 444), name='CARD_1_0')
+
+        assert main.island_dock_select_one(button) is True
+        assert len(clicks) == 1
 
     def test_rejects_another_selected_character_in_the_same_position(self):
         main, clicks, _ = self.main([

@@ -284,6 +284,7 @@ class IslandDock(IslandUI):
         target = Button(area=area_pad(button.area, pad=4), color=(), button=click_area, name=button.name)
         target.load_color(self.device.image)
         target._match_init = True
+        clicked = False
         for _ in self.loop(skip_first=skip_first, timeout=5):
             if not target.match(self.device.image, offset=(0, ISLAND_DOCK_CARD_SIZE[1] // 4)):
                 continue
@@ -291,8 +292,10 @@ class IslandDock(IslandUI):
             if self.is_button_selected(current, color=(19, 181, 231)):
                 logger.info(f'Button {button.name} is selected')
                 return True
-            if self.appear(ISLAND_DOCK_CHECK, offset=(20, 20), interval=1):
+            # 卡片点击会切换选中状态；等待画面更新期间重复点击可能立即取消选择。
+            if not clicked and self.appear(ISLAND_DOCK_CHECK, offset=(20, 20), interval=1):
                 self.device.click(target)
+                clicked = True
         logger.warning(f'Failed to select dock button {button.name}')
         return False
 
@@ -308,18 +311,17 @@ class IslandDock(IslandUI):
             bool: 目标页面在确认点击后出现时返回 True；三次确认仍未切页或循环超时时返回 False。
         """
         confirm_clicks = 0
-        for _ in self.loop(skip_first=skip_first):
+        for _ in self.loop(skip_first=skip_first, timeout=15):
             if self.ui_process_check_button(check_button):
                 self._dock_boundary_page = None
                 return True
 
             if self.appear_then_click(ISLAND_DOCK_CHARACTER_CONFIRM, offset=(20, 20), interval=2):
                 confirm_clicks += 1
-                if confirm_clicks >= 3:
-                    logger.warning('Island dock confirm did not leave character selection after 3 clicks')
-                    return False
                 self.device.sleep((0.8, 1.2))
                 continue
+        if confirm_clicks:
+            logger.warning('Island dock confirm did not reach the target page within 15 seconds')
         return False
 
     def _read_dock_cards(self, grid, disabled):
