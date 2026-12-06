@@ -1,9 +1,8 @@
-import cv2
 import yaml
 
 from module.base.button import Button
+from module.base.template import Template
 from module.base.timer import Timer
-from module.base.utils import color_similarity_2d
 from module.device.method.utils import HierarchyButton
 from module.equipment.assets import *
 from module.logger import logger
@@ -25,6 +24,9 @@ EQUIPMENT_CODE_INFORMATION_CONFIRM = Button(
     color=(101, 145, 199),
     button=(552, 477, 728, 539),
     name='EQUIPMENT_CODE_INFORMATION_CONFIRM',
+)
+EQUIPMENT_CODE_INFORMATION_CONFIRM_TEMPLATE = Template(
+    file='./assets/cn/equipment/EQUIPMENT_CODE_INFORMATION_CONFIRM.png',
 )
 
 class EquipmentCodeHandler(StorageHandler):
@@ -159,10 +161,9 @@ class EquipmentCodeHandler(StorageHandler):
             return False
 
     def _handle_code_information_popup(self):
-        image = self.image_crop(EQUIPMENT_CODE_INFORMATION_CONFIRM, copy=False)
-        mask = color_similarity_2d(image, color=(100, 145, 205))
-        cv2.inRange(mask, 180, 255, dst=mask)
-        if cv2.countNonZero(mask) < 2000:
+        # 只在说明弹窗的“确定”按钮图案匹配时点击；装备页背景也有大面积蓝色，不能仅按颜色判断。
+        search_area = self.image_crop((520, 450, 760, 570), copy=False)
+        if not EQUIPMENT_CODE_INFORMATION_CONFIRM_TEMPLATE.match(search_area, similarity=0.85):
             return False
         self.device.click(EQUIPMENT_CODE_INFORMATION_CONFIRM)
         return True

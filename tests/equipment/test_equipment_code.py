@@ -1,10 +1,15 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
+import cv2
+import numpy as np
 import pytest
 
 from module.equipment.assets import EQUIPMENT_CODE_ENTER, EQUIPMENT_CODE_EXPORT, EQUIPMENT_CODE_TEXTBOX
-from module.equipment.equipment_code import EquipmentCodeHandler
+from module.equipment.equipment_code import (
+    EQUIPMENT_CODE_INFORMATION_CONFIRM, EQUIPMENT_CODE_INFORMATION_CONFIRM_TEMPLATE,
+    EquipmentCodeHandler,
+)
 from module.exception import RequestHumanTakeover
 
 
@@ -97,3 +102,21 @@ def test_code_confirm_closes_information_popup_before_retrying(handler):
 
     assert handler._code_confirm() is True
     assert handler._handle_code_information_popup.call_count == 2
+
+
+def test_information_popup_detection_requires_its_confirm_button_pattern(handler):
+    template = EQUIPMENT_CODE_INFORMATION_CONFIRM_TEMPLATE.image
+    handler.image_crop = Mock(return_value=template.copy())
+
+    assert handler._handle_code_information_popup() is True
+    handler.device.click.assert_called_once_with(EQUIPMENT_CODE_INFORMATION_CONFIRM)
+
+
+def test_information_popup_detection_ignores_blue_equipment_page_background(handler):
+    # 装备码页面同样含蓝色区域，但没有弹窗确认按钮图案，不能触发空白点击。
+    page = np.zeros((120, 240, 3), dtype=np.uint8)
+    page[:] = (180, 115, 55)
+    handler.image_crop = Mock(return_value=page)
+
+    assert handler._handle_code_information_popup() is False
+    handler.device.click.assert_not_called()
