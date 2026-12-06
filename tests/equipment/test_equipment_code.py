@@ -19,6 +19,7 @@ def handler():
     handler.is_code_preview_loaded = Mock(return_value=False)
     handler.appear_then_click = Mock(return_value=True)
     handler.handle_info_bar = Mock()
+    handler.appear = Mock()
     handler.info_bar_count = Mock(return_value=1)
     handler.device.get_clipboard.return_value = 'exported code'
     return handler
@@ -85,3 +86,14 @@ def test_failed_export_does_not_save_or_apply_equipment_code(handler):
     assert handler.last_code == 'previous code'
     handler.set_code.assert_not_called()
     handler._code_apply.assert_not_called()
+
+
+def test_code_confirm_closes_information_popup_before_retrying(handler):
+    handler.loop.return_value = range(3)
+    handler.appear.side_effect = [False, False, False, False, True]
+    handler._handle_code_information_popup = Mock(side_effect=[True, False])
+    handler.handle_popup_confirm = Mock(return_value=False)
+    handler.appear_then_click = Mock(return_value=False)
+
+    assert handler._code_confirm() is True
+    assert handler._handle_code_information_popup.call_count == 2

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -35,7 +36,7 @@ def production(monkeypatch):
     main.loop = lambda **kwargs: iter((None,))
     main.is_in_island_dock = lambda: True
     main.is_in_recipe_menu = lambda: True
-    main.island_dock_select_confirm = lambda check: events.append('confirm')
+    main.island_dock_select_confirm = lambda check: events.append('confirm') or True
     main.island_dock_quit = lambda: events.append('cancel')
     main.ensure_island_production_page = lambda: events.append('production')
 
@@ -85,6 +86,33 @@ def test_default_setting_uses_workerjuu_before_confirming(production):
 
     assert events == ['workerjuu', 'confirm', ('recipe', slot, float('inf')), 'production']
     assert main.slot_finish_time[slot] == finish
+
+
+def test_unexpected_recipe_menu_returns_to_management_before_dispatch(production):
+    main, events, slot, finish = production
+    main.loop = lambda **kwargs: iter((None, None))
+    main.is_in_island_dock = Mock(side_effect=[False, True])
+    main.is_in_recipe_menu = lambda: True
+    main.ui_back = lambda **kwargs: events.append('recover_recipe_menu')
+    main.island_dock_select_workerjuu = lambda: events.append('workerjuu') or Character(
+        identity='Workerjuu', emotion=None, status='free')
+
+    main.dispatch_slot(slot)
+
+    assert events[0] == 'recover_recipe_menu'
+    assert events[1:] == ['workerjuu', 'confirm', ('recipe', slot, float('inf')), 'production']
+    assert main.slot_finish_time[slot] == finish
+
+
+def test_failed_character_confirmation_cancels_slot_without_starting_recipe(production):
+    main, events, slot, _ = production
+    main.island_dock_select_workerjuu = lambda: events.append('workerjuu') or Character(
+        identity='Workerjuu', emotion=None, status='free')
+    main.island_dock_select_confirm = lambda check: events.append('confirm_failed') or False
+
+    assert main.dispatch_slot(slot) is False
+    assert events == ['workerjuu', 'confirm_failed', 'cancel']
+    assert slot not in main.slot_finish_time
 
 
 @pytest.mark.parametrize('emotion', [100, 117, 150])

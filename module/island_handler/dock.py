@@ -298,18 +298,29 @@ class IslandDock(IslandUI):
 
     def island_dock_select_confirm(self, check_button, skip_first=True):
         """
+        确认当前码头选人并等待目标页面出现。
+
         Args:
             check_button (callable, Button):
             skip_first (bool):
+
+        Returns:
+            bool: 目标页面在确认点击后出现时返回 True；三次确认仍未切页或循环超时时返回 False。
         """
+        confirm_clicks = 0
         for _ in self.loop(skip_first=skip_first):
             if self.ui_process_check_button(check_button):
                 self._dock_boundary_page = None
-                break
+                return True
 
             if self.appear_then_click(ISLAND_DOCK_CHARACTER_CONFIRM, offset=(20, 20), interval=2):
+                confirm_clicks += 1
+                if confirm_clicks >= 3:
+                    logger.warning('Island dock confirm did not leave character selection after 3 clicks')
+                    return False
                 self.device.sleep((0.8, 1.2))
                 continue
+        return False
 
     def _read_dock_cards(self, grid, disabled):
         scanner = CharacterScanner(grid, identity=None, emotion=None,

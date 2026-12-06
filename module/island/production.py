@@ -419,12 +419,25 @@ class IslandProduction(IslandRecipe, IslandDock):
         del_cached_property(self, 'all_recipe_stocks')
 
     def dispatch_slot(self, slot_id):
+        """为指定岛屿生产槽选择角色并启动当前计划中的配方。
+
+        Args:
+            slot_id: `DIC_ISLAND_SLOT` 中定义的生产槽编号。
+
+        Returns:
+            bool | None: 无法选择角色、确认页面或配方启动失败时返回 False；成功时更新槽位结束时间。
+        """
         place_id = DIC_ISLAND_SLOT[slot_id]['place']
         if place_id == 102 and slot_id != self.working_slot_id:
             self._clear_recipe_cache()
         for _ in self.loop():
             if self.is_in_island_dock():
                 break
+            if self.is_in_recipe_menu():
+                # 上次岛屿操作可能留在配方页；先退回管理页，再按当前槽位重新进入选人流程。
+                logger.warning('Unexpected island recipe menu before character selection, return to production page')
+                self.ui_back(check_button=page_island_manage.check_button)
+                continue
             if self.appear_then_click(ISLAND_PRODUCTION_SELECT_CHARACTER, offset=(60, 20), interval=1):
                 continue
             if self.match_template_color(page_island_manage.check_button, interval=1) and not self.is_enter_window_shown():
@@ -448,7 +461,9 @@ class IslandProduction(IslandRecipe, IslandDock):
             return False
         emotion = float('inf') if worker.identity == 'Workerjuu' else worker.emotion
         logger.attr('Worker emotion', emotion)
-        self.island_dock_select_confirm(self.is_in_recipe_menu)
+        if not self.island_dock_select_confirm(self.is_in_recipe_menu):
+            self.island_dock_quit()
+            return False
         target_time = super().run(slot_id=slot_id, emotion=emotion)
         if target_time is not None:
             dock = self.production_dock

@@ -14,9 +14,16 @@ from module.shop.clerk import OCR_SHOP_AMOUNT
 class OSShop(PortShop, AkashiShop):
     def os_shop_buy_execute(self, button, skip_first_screenshot=True) -> bool:
         """
+        执行单件商品的购买流程。
+
         Args:
-            button: Item to buy
-            skip_first_screenshot:
+            button: 待购买商品对应的按钮。
+            skip_first_screenshot: 是否复用当前截图作为首次状态检查。
+
+        Returns:
+            bool: 识别到购买成功时返回 True；购买框未打开或未完成时返回 False。
+
+        购买页持续显示但无法打开购买框时最多点击三次，避免游戏界面不响应时重复点击。
 
         Pages:
             in: PORT_SUPPLY_CHECK
@@ -29,6 +36,7 @@ class OSShop(PortShop, AkashiShop):
             SHOP_CLICK_SAFE_AREA
         ])
         set_amount_retry = 0
+        item_click_retry = 0
 
         while True:
             if skip_first_screenshot:
@@ -67,6 +75,14 @@ class OSShop(PortShop, AkashiShop):
 
             if not success and self.appear(PORT_SUPPLY_CHECK, offset=(20, 20), interval=5):
                 amount_finish = False
+                if item_click_retry >= 3:
+                    logger.warning(
+                        f'Item {button.name} did not open a purchase dialog after '
+                        f'{item_click_retry} clicks; stop retrying to avoid repeated clicks.'
+                    )
+                    break
+                # 购买页仍显示商品但未弹确认框时有限重试，避免在售罄/弹窗未识别时无限点击。
+                item_click_retry += 1
                 self.device.click(button)
                 continue
 

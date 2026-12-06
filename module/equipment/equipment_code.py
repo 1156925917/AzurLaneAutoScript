@@ -148,6 +148,9 @@ class EquipmentCodeHandler(StorageHandler):
                 return True
             if self.appear(EQUIPMENT_FULL, offset=(30, 30)):
                 return False
+            # 游戏可能在装备码确认后弹出技能说明，必须在确认循环里关闭才能继续识别装备页。
+            if self._handle_code_information_popup():
+                continue
             if self.handle_popup_confirm("EQUIPMENT_CODE"):
                 continue
             if self.appear_then_click(EQUIPMENT_CODE_CONFIRM, offset=(5, 5), interval=3):

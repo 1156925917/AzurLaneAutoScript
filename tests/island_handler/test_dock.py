@@ -15,6 +15,17 @@ from module.island_handler.dock_scanner import (
 
 
 class TestDockSelection:
+    def test_confirm_stops_after_repeated_clicks_without_page_transition(self):
+        main = object.__new__(IslandDock)
+        main._dock_boundary_page = object()
+        main.loop = lambda **kwargs: iter(range(4))
+        main.ui_process_check_button = lambda check_button: False
+        main.appear_then_click = lambda *args, **kwargs: True
+        main.device = SimpleNamespace(sleep=lambda *args: None)
+
+        assert main.island_dock_select_confirm(lambda: False) is False
+        assert main._dock_boundary_page is not None
+
     @staticmethod
     def frame(top, selected=False, seed=1):
         frame = np.full((720, 1280, 3), 30, dtype=np.uint8)

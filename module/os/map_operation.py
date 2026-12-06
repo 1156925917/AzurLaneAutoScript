@@ -240,7 +240,11 @@ class OSMapOperation(MapOrderHandler, MissionHandler, PortHandler, StorageHandle
         """
         logger.hr('Map exit')
         confirm_timer = Timer(1, count=2)
-        changed = False
+        # Boss 结束时可能已经回到港口等普通海域；此时不会出现特殊海域的“退出”按钮。
+        # 以地图状态稳定两帧作为已退出的证据，避免在普通地图上无限等待 MAP_EXIT。
+        changed = self.is_in_map() and not self.is_in_special_zone()
+        if changed:
+            confirm_timer.reset()
         for _ in self.loop():
             # End
             if changed and self.is_in_map():
